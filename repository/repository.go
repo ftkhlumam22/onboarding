@@ -1,0 +1,22 @@
+package repository
+
+import (
+	"database/sql"
+	"day-3/repository/driver"
+	"day-3/repository/reward"
+)
+
+type Repository struct {
+	Driver driver.Repository
+	Reward reward.Repository
+}
+
+func InitRepository(db *sql.DB) Repository {
+	driverRepository := driver.NewRepository(db)
+	rewardRepository := reward.NewRepository(db)
+
+	return Repository{
+		Driver: driverRepository,
+		Reward: rewardRepository,
+	}
+}
