@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	driverRepository "day-3/repository/driver"
+	"encoding/json"
 )
 
 type repository struct {
@@ -20,26 +21,39 @@ func NewRepository(db *sql.DB) Repository {
 
 func (r *repository) ListAvailableBundles(ctx context.Context) ([]Bundle, error) {
 	const query = `
+		WITH available_bundles AS (
+			SELECT
+				b.id,
+				b.name,
+				b.price_points,
+				b.stock
+			FROM bundles b
+			JOIN bundle_items bi ON bi.bundle_id = b.id
+			GROUP BY b.id, b.name, b.price_points, b.stock
+			HAVING b.stock > 0 AND MIN(bi.stock) > 0
+		)
 		SELECT
-			b.id,
-			b.name,
-			b.price_points,
-			b.stock,
-			bi.id,
-			bi.name,
-			bi.category,
-			bi.amount,
-			bi.stock
-		FROM bundles b
-		JOIN bundle_items bi ON bi.bundle_id = b.id
-		WHERE b.stock > 0
-			AND NOT EXISTS (
-				SELECT 1
-				FROM bundle_items item_check
-				WHERE item_check.bundle_id = b.id
-					AND item_check.stock <= 0
-			)
-		ORDER BY b.id, bi.id
+			ab.id,
+			ab.name,
+			ab.price_points,
+			ab.stock,
+			COALESCE(
+				json_agg(
+						json_build_object(
+							'id', bi.id,
+							'name', bi.name,
+							'category', bi.category,
+							'amount', bi.amount,
+						'stock', bi.stock
+					)
+					ORDER BY bi.id
+				),
+				'[]'::json
+			) AS items
+		FROM available_bundles ab
+		JOIN bundle_items bi ON bi.bundle_id = ab.id
+		GROUP BY ab.id, ab.name, ab.price_points, ab.stock
+		ORDER BY ab.id
 	`
 
 	rows, err := r.db.QueryContext(ctx, query)
@@ -48,46 +62,27 @@ func (r *repository) ListAvailableBundles(ctx context.Context) ([]Bundle, error)
 	}
 	defer rows.Close()
 
-	bundleIndex := make(map[int64]int)
 	bundles := make([]Bundle, 0)
 
 	for rows.Next() {
-		var (
-			bundleID    int64
-			bundleName  string
-			pricePoints int64
-			bundleStock int64
-			item        BundleItem
-		)
+		var bundle Bundle
+		var itemsRaw []byte
 
 		if err := rows.Scan(
-			&bundleID,
-			&bundleName,
-			&pricePoints,
-			&bundleStock,
-			&item.ID,
-			&item.Name,
-			&item.Category,
-			&item.Amount,
-			&item.Stock,
+			&bundle.ID,
+			&bundle.Name,
+			&bundle.PricePoints,
+			&bundle.Stock,
+			&itemsRaw,
 		); err != nil {
 			return nil, err
 		}
 
-		item.BundleID = bundleID
-		if idx, exists := bundleIndex[bundleID]; exists {
-			bundles[idx].Items = append(bundles[idx].Items, item)
-			continue
+		if err := json.Unmarshal(itemsRaw, &bundle.Items); err != nil {
+			return nil, err
 		}
 
-		bundleIndex[bundleID] = len(bundles)
-		bundles = append(bundles, Bundle{
-			ID:          bundleID,
-			Name:        bundleName,
-			PricePoints: pricePoints,
-			Stock:       bundleStock,
-			Items:       []BundleItem{item},
-		})
+		bundles = append(bundles, bundle)
 	}
 
 	if err := rows.Err(); err != nil {
@@ -196,22 +191,40 @@ func (t *transactionRepository) UpdateDriverPoints(ctx context.Context, driverID
 	return err
 }
 
-func (t *transactionRepository) DecreaseBundleStock(ctx context.Context, bundleID int64) error {
-	_, err := t.tx.ExecContext(
+func (t *transactionRepository) DecreaseBundleStock(ctx context.Context, bundleID int64) (bool, error) {
+	result, err := t.tx.ExecContext(
 		ctx,
-		`UPDATE bundles SET stock = stock - 1 WHERE id = $1`,
+		`UPDATE bundles SET stock = stock - 1 WHERE id = $1 AND stock > 0`,
 		bundleID,
 	)
-	return err
+	if err != nil {
+		return false, err
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+
+	return affected == 1, nil
 }
 
-func (t *transactionRepository) DecreaseBundleItemStock(ctx context.Context, bundleItemID int64) error {
-	_, err := t.tx.ExecContext(
+func (t *transactionRepository) DecreaseBundleItemStock(ctx context.Context, bundleItemID int64) (bool, error) {
+	result, err := t.tx.ExecContext(
 		ctx,
-		`UPDATE bundle_items SET stock = stock - 1 WHERE id = $1`,
+		`UPDATE bundle_items SET stock = stock - 1 WHERE id = $1 AND stock > 0`,
 		bundleItemID,
 	)
-	return err
+	if err != nil {
+		return false, err
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+
+	return affected == 1, nil
 }
 
 func (t *transactionRepository) InsertInventoryItem(

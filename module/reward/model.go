@@ -2,7 +2,7 @@ package reward
 
 import (
 	"context"
-	"day-3/repository"
+	"day-3/helper"
 	rewardRepository "day-3/repository/reward"
 	"errors"
 )
@@ -22,9 +22,17 @@ type Module interface {
 }
 
 type module struct {
-	repository repository.Repository
+	repository rewardRepository.Repository
+	cache      helper.InventoryCache
 }
 
-func NewModule(repo repository.Repository) Module {
-	return &module{repository: repo}
+func NewModule(repo rewardRepository.Repository, cache helper.InventoryCache) Module {
+	if cache == nil {
+		cache = helper.NewNoopInventoryCache()
+	}
+
+	return &module{
+		repository: repo,
+		cache:      cache,
+	}
 }

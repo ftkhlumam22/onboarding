@@ -14,7 +14,7 @@ func (m *module) RegisterDriver(ctx context.Context, name string) (driverReposit
 		return driverRepository.Driver{}, ErrInvalidName
 	}
 
-	driver, err := m.repository.Driver.RegisterDriver(ctx, trimmedName, driverRepository.RegisterBonusPoints)
+	driver, err := m.repository.RegisterDriver(ctx, trimmedName, RegisterBonusPoints)
 	if err != nil {
 		return driverRepository.Driver{}, err
 	}
@@ -34,17 +34,29 @@ func (m *module) GetInventory(ctx context.Context, driverID int64, category stri
 		return nil, ErrInvalidCategory
 	}
 
-	if _, err := m.repository.Driver.GetDriverByID(ctx, driverID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrDriverNotFound
-		}
-		return nil, err
+	if cachedItems, hit, err := m.cache.Get(ctx, driverID, normalizedCategory); err == nil && hit {
+		return cachedItems, nil
 	}
 
-	items, err := m.repository.Driver.GetInventory(ctx, driverID, normalizedCategory)
+	items, err := m.repository.GetInventory(ctx, driverID, normalizedCategory)
 	if err != nil {
 		return nil, err
 	}
+
+	if len(items) > 0 {
+		_ = m.cache.Set(ctx, driverID, normalizedCategory, items)
+		return items, nil
+	}
+
+	exists, err := m.repository.ExistsDriver(ctx, driverID)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, ErrDriverNotFound
+	}
+
+	_ = m.cache.Set(ctx, driverID, normalizedCategory, items)
 
 	return items, nil
 }
@@ -57,16 +69,16 @@ func (m *module) UseInventoryItem(ctx context.Context, driverID, inventoryID int
 		return driverRepository.InventoryItem{}, ErrInvalidItemID
 	}
 
-	if _, err := m.repository.Driver.GetDriverByID(ctx, driverID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return driverRepository.InventoryItem{}, ErrDriverNotFound
-		}
-		return driverRepository.InventoryItem{}, err
-	}
-
-	item, err := m.repository.Driver.GetInventoryItem(ctx, driverID, inventoryID)
+	item, err := m.repository.GetInventoryItem(ctx, driverID, inventoryID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
+			exists, existsErr := m.repository.ExistsDriver(ctx, driverID)
+			if existsErr != nil {
+				return driverRepository.InventoryItem{}, existsErr
+			}
+			if !exists {
+				return driverRepository.InventoryItem{}, ErrDriverNotFound
+			}
 			return driverRepository.InventoryItem{}, ErrInventoryNotFound
 		}
 		return driverRepository.InventoryItem{}, err
@@ -75,13 +87,15 @@ func (m *module) UseInventoryItem(ctx context.Context, driverID, inventoryID int
 		return driverRepository.InventoryItem{}, ErrItemAlreadyUsed
 	}
 
-	updatedItem, err := m.repository.Driver.MarkInventoryItemUsed(ctx, driverID, inventoryID)
+	updatedItem, err := m.repository.MarkInventoryItemUsed(ctx, driverID, inventoryID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return driverRepository.InventoryItem{}, ErrItemAlreadyUsed
 		}
 		return driverRepository.InventoryItem{}, err
 	}
+
+	_ = m.cache.Invalidate(ctx, driverID)
 
 	return updatedItem, nil
 }
@@ -94,7 +108,7 @@ func (m *module) InjectDriverPoints(ctx context.Context, driverID, points int64)
 		return driverRepository.Driver{}, ErrInvalidPoints
 	}
 
-	driver, err := m.repository.Driver.AddDriverPoints(ctx, driverID, points)
+	driver, err := m.repository.AddDriverPoints(ctx, driverID, points)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return driverRepository.Driver{}, ErrDriverNotFound

@@ -2,7 +2,7 @@ package driver
 
 import (
 	"context"
-	"day-3/repository"
+	"day-3/helper"
 	driverRepository "day-3/repository/driver"
 	"errors"
 )
@@ -18,6 +18,8 @@ var (
 	ErrItemAlreadyUsed   = errors.New("inventory item already used")
 )
 
+const RegisterBonusPoints int64 = 10000
+
 type Module interface {
 	RegisterDriver(ctx context.Context, name string) (driverRepository.Driver, error)
 	GetInventory(ctx context.Context, driverID int64, category string) ([]driverRepository.InventoryItem, error)
@@ -26,9 +28,17 @@ type Module interface {
 }
 
 type module struct {
-	repository repository.Repository
+	repository driverRepository.Repository
+	cache      helper.InventoryCache
 }
 
-func NewModule(repo repository.Repository) Module {
-	return &module{repository: repo}
+func NewModule(repo driverRepository.Repository, cache helper.InventoryCache) Module {
+	if cache == nil {
+		cache = helper.NewNoopInventoryCache()
+	}
+
+	return &module{
+		repository: repo,
+		cache:      cache,
+	}
 }

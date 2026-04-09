@@ -34,7 +34,11 @@ func (r *repository) RegisterDriver(ctx context.Context, name string, initialPoi
 }
 
 func (r *repository) GetDriverByID(ctx context.Context, driverID int64) (Driver, error) {
-	const query = `SELECT id, name, points FROM drivers WHERE id = $1`
+	const query = `
+		SELECT id, name, points
+		FROM drivers
+		WHERE id = $1
+	`
 
 	var driver Driver
 	err := r.db.QueryRowContext(ctx, query, driverID).Scan(
@@ -47,6 +51,17 @@ func (r *repository) GetDriverByID(ctx context.Context, driverID int64) (Driver,
 	}
 
 	return driver, nil
+}
+
+func (r *repository) ExistsDriver(ctx context.Context, driverID int64) (bool, error) {
+	const query = `SELECT EXISTS(SELECT 1 FROM drivers WHERE id = $1)`
+
+	var exists bool
+	if err := r.db.QueryRowContext(ctx, query, driverID).Scan(&exists); err != nil {
+		return false, err
+	}
+
+	return exists, nil
 }
 
 func (r *repository) GetInventory(ctx context.Context, driverID int64, category string) ([]InventoryItem, error) {

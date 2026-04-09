@@ -33,6 +33,10 @@ func (r *router) CollectRouter() http.Handler {
 		route.Get("/{driverID}/inventory", r.controller.Driver.GetDriverInventory)
 		route.Post("/{driverID}/inventory/{inventoryID}/use", r.controller.Driver.UseInventoryItem)
 		route.Post("/{driverID}/points", r.controller.Driver.InjectDriverPoints)
+		route.Post("/{driverID}/orders/temporary", r.controller.Order.CreateTemporaryOrder)
+		route.Put("/{driverID}/orders/temporary/{orderNumber}", r.controller.Order.EditTemporaryOrder)
+		route.Delete("/{driverID}/orders/temporary/{orderNumber}", r.controller.Order.DeleteTemporaryOrder)
+		route.Post("/{driverID}/orders/submit", r.controller.Order.SubmitTemporaryOrders)
 	})
 
 	r.route.Get("/bundles", r.controller.Reward.ListAvailableBundles)

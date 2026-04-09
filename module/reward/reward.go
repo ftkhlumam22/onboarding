@@ -9,7 +9,7 @@ import (
 )
 
 func (m *module) ListAvailableBundles(ctx context.Context) ([]rewardRepository.Bundle, error) {
-	bundles, err := m.repository.Reward.ListAvailableBundles(ctx)
+	bundles, err := m.repository.ListAvailableBundles(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +26,7 @@ func (m *module) BuyBundle(ctx context.Context, driverID, bundleID int64) (rewar
 	}
 
 	purchase := rewardRepository.Purchase{}
-	err := m.repository.Reward.RunInTx(ctx, func(tx rewardRepository.TxRepository) error {
+	err := m.repository.RunInTx(ctx, func(tx rewardRepository.TxRepository) error {
 		driver, err := tx.GetDriverForUpdate(ctx, driverID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -52,12 +52,6 @@ func (m *module) BuyBundle(ctx context.Context, driverID, bundleID int64) (rewar
 			return ErrOutOfStock
 		}
 
-		for _, item := range items {
-			if item.Stock <= 0 {
-				return ErrOutOfStock
-			}
-		}
-
 		if driver.Points < bundle.PricePoints {
 			return ErrInsufficientPoints
 		}
@@ -67,15 +61,23 @@ func (m *module) BuyBundle(ctx context.Context, driverID, bundleID int64) (rewar
 			return err
 		}
 
-		if err := tx.DecreaseBundleStock(ctx, bundleID); err != nil {
+		decreasedBundle, err := tx.DecreaseBundleStock(ctx, bundleID)
+		if err != nil {
 			return err
+		}
+		if !decreasedBundle {
+			return ErrOutOfStock
 		}
 		bundle.Stock -= 1
 
 		addedItems := make([]driverRepository.InventoryItem, 0, len(items))
 		for _, item := range items {
-			if err := tx.DecreaseBundleItemStock(ctx, item.ID); err != nil {
+			decreasedItem, err := tx.DecreaseBundleItemStock(ctx, item.ID)
+			if err != nil {
 				return err
+			}
+			if !decreasedItem {
+				return ErrOutOfStock
 			}
 
 			inventoryItem, err := tx.InsertInventoryItem(ctx, driverID, bundleID, item)
@@ -96,6 +98,8 @@ func (m *module) BuyBundle(ctx context.Context, driverID, bundleID int64) (rewar
 	if err != nil {
 		return rewardRepository.Purchase{}, err
 	}
+
+	_ = m.cache.Invalidate(ctx, driverID)
 
 	return purchase, nil
 }

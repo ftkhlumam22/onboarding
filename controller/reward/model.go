@@ -1,7 +1,7 @@
 package reward
 
 import (
-	"day-3/module"
+	rewardModule "day-3/module/reward"
 	"net/http"
 )
 
@@ -11,9 +11,9 @@ type Controller interface {
 }
 
 type controller struct {
-	module module.Module
+	module rewardModule.Module
 }
 
-func NewController(mod module.Module) Controller {
+func NewController(mod rewardModule.Module) Controller {
 	return &controller{module: mod}
 }

@@ -1,23 +1,7 @@
 package response
 
-type BundleItem struct {
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	Amount   int64  `json:"amount"`
-	Stock    int64  `json:"stock"`
-}
+import rewardRepository "day-3/repository/reward"
 
-type Bundle struct {
-	ID          int64        `json:"id"`
-	Name        string       `json:"name"`
-	PricePoints int64        `json:"price_points"`
-	Stock       int64        `json:"stock"`
-	Items       []BundleItem `json:"items"`
-}
-
-type PurchaseBundle struct {
-	Driver     Driver          `json:"driver"`
-	Bundle     Bundle          `json:"bundle"`
-	AddedItems []InventoryItem `json:"added_items"`
-}
+type BundleItem = rewardRepository.BundleItem
+type Bundle = rewardRepository.Bundle
+type PurchaseBundle = rewardRepository.Purchase

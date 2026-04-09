@@ -6,14 +6,14 @@ import (
 )
 
 const (
-	RegisterBonusPoints int64 = 10000
-	CategoryVoucher           = "voucher"
-	CategoryToken             = "token"
+	CategoryVoucher = "voucher"
+	CategoryToken   = "token"
 )
 
 type Repository interface {
 	RegisterDriver(ctx context.Context, name string, initialPoints int64) (Driver, error)
 	GetDriverByID(ctx context.Context, driverID int64) (Driver, error)
+	ExistsDriver(ctx context.Context, driverID int64) (bool, error)
 	GetInventory(ctx context.Context, driverID int64, category string) ([]InventoryItem, error)
 	GetInventoryItem(ctx context.Context, driverID, inventoryID int64) (InventoryItem, error)
 	MarkInventoryItemUsed(ctx context.Context, driverID, inventoryID int64) (InventoryItem, error)
@@ -21,19 +21,19 @@ type Repository interface {
 }
 
 type Driver struct {
-	ID     int64
-	Name   string
-	Points int64
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Points int64  `json:"points"`
 }
 
 type InventoryItem struct {
-	ID        int64
-	DriverID  int64
-	BundleID  int64
-	Name      string
-	Category  string
-	Amount    int64
-	IsUsed    bool
-	UsedAt    *time.Time
-	CreatedAt time.Time
+	ID        int64      `json:"id"`
+	DriverID  int64      `json:"-"`
+	BundleID  int64      `json:"bundle_id"`
+	Name      string     `json:"name"`
+	Category  string     `json:"category"`
+	Amount    int64      `json:"amount"`
+	IsUsed    bool       `json:"is_used"`
+	UsedAt    *time.Time `json:"used_at,omitempty"`
+	CreatedAt time.Time  `json:"-"`
 }

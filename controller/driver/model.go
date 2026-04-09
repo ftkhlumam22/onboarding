@@ -1,7 +1,7 @@
 package driver
 
 import (
-	"day-3/module"
+	driverModule "day-3/module/driver"
 	"net/http"
 )
 
@@ -13,9 +13,9 @@ type Controller interface {
 }
 
 type controller struct {
-	module module.Module
+	module driverModule.Module
 }
 
-func NewController(mod module.Module) Controller {
+func NewController(mod driverModule.Module) Controller {
 	return &controller{module: mod}
 }

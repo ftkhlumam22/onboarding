@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "e4ecf5f9-48f7-48f0-a2b0-9b47387dc3fd",
     "name": "Reward Driver API (Day 3)",
-    "description": "Collection untuk API reward & driver.",
+    "description": "Collection untuk API reward, inventory cache, dan bulk order temporary (HSET).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -153,6 +153,117 @@
       ]
     },
     {
+      "name": "Orders (HSET)",
+      "item": [
+        {
+          "name": "Create Temporary Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_number\": \"{{orderNumber}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/drivers/{{driverId}}/orders/temporary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drivers",
+                "{{driverId}}",
+                "orders",
+                "temporary"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Edit Temporary Order",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_number\": \"{{newOrderNumber}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/drivers/{{driverId}}/orders/temporary/{{orderNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drivers",
+                "{{driverId}}",
+                "orders",
+                "temporary",
+                "{{orderNumber}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Temporary Order",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/drivers/{{driverId}}/orders/temporary/{{orderNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drivers",
+                "{{driverId}}",
+                "orders",
+                "temporary",
+                "{{orderNumber}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Submit Temporary Orders (Bulk)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/drivers/{{driverId}}/orders/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "drivers",
+                "{{driverId}}",
+                "orders",
+                "submit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Reward",
       "item": [
         {
@@ -226,6 +337,14 @@
     {
       "key": "category",
       "value": "voucher"
+    },
+    {
+      "key": "orderNumber",
+      "value": "ORD001"
+    },
+    {
+      "key": "newOrderNumber",
+      "value": "ORD001-REV"
     }
   ]
 }
